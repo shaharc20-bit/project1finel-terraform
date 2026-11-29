@@ -6,6 +6,7 @@ output "public_ip" {
 output "ssh_private_key_path" {
   value       = local_file.private_key.filename
   description = "Path to the generated private SSH key (only the path is printed, not the key)"
+  sensitive   = true
 }
 
 output "ssh_key_name" {
@@ -20,7 +21,8 @@ output "security_group_id" {
 
 output "ssh_command" {
   value       = "ssh -i ${local_file.private_key.filename} ubuntu@${aws_instance.builder.public_ip}"
-  description = "Command to connect to the instance"
+  description = "Command to connect to the instance (contains the key path, so it is sensitive; show it with: terraform output ssh_command)"
+  sensitive   = true
 }
 
 output "app_url" {

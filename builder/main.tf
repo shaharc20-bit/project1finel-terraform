@@ -22,7 +22,18 @@ data "aws_vpc" "selected" {
   default = var.vpc_id == "" ? true : null
 }
 
-# A public subnet of that VPC (auto-assigns public IPs). Set var.subnet_id to choose one yourself.
+# Availability zones where the chosen instance type is really offered (not every type exists in every AZ).
+data "aws_ec2_instance_type_offerings" "available" {
+  location_type = "availability-zone"
+
+  filter {
+    name   = "instance-type"
+    values = [var.instance_type]
+  }
+}
+
+# A public subnet of that VPC (auto-assigns public IPs) that lives in one of those AZs.
+# Set var.subnet_id to choose one yourself.
 data "aws_subnets" "public" {
   filter {
     name   = "vpc-id"
@@ -31,6 +42,10 @@ data "aws_subnets" "public" {
   filter {
     name   = "map-public-ip-on-launch"
     values = ["true"]
+  }
+  filter {
+    name   = "availability-zone"
+    values = data.aws_ec2_instance_type_offerings.available.locations
   }
 }
 

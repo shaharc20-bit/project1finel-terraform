@@ -5,7 +5,7 @@ Two separate Terraform configurations (each with its own state):
 | Folder | What | Region |
 |---|---|---|
 | `/` (this folder) | **The lab**: one `terraform apply` builds a VPC, an Ubuntu EC2 server, Docker, k3s, Helm, Jenkins and Argo CD | `eu-north-1` |
-| `builder/` | **Exam task**: EC2 named "builder" with Docker + Docker Compose, in the existing VPC of the instructor | `us-east-1` |
+| `builder/` | **Exam task**: EC2 named "builder" with Docker + Docker Compose, in an existing VPC (default VPC; the instructor VPC with `-var vpc_id`) | `us-east-1` by default, `eu-north-1` in my account (SCP) |
 
 The other repositories: `project1finel` (code, Jenkinsfile, Helm chart) and `project1-gitops` (what Argo CD deploys).
 
@@ -16,9 +16,9 @@ The other repositories: `project1finel` (code, Jenkinsfile, Helm chart) and `pro
 | `modules/network` | VPC `10.20.0.0/16`, public subnet, internet gateway, route table |
 | `modules/server` | Security group (22, 5001, 8080, 30443, 30501, 30502 from my IP only), key pair, IAM role (read-only EC2/ELB), Ubuntu 24.04 EC2 with IMDSv2, Elastic IP |
 | `scripts/install.sh` | user_data: Docker, git, k3s, Helm, Argo CD |
-| `provision.tf` | `remote-exec`: Jenkins in Docker (configured as code), Argo CD Applications `flask-app` and `applicationsets` (from `project1-gitops`) |
+| `provision.tf` | `remote-exec`: Jenkins in Docker (configured as code), the Argo CD Application `applicationsets` (from `project1-gitops`), which creates all the other Applications through ApplicationSets |
 | `jenkins/` | Dockerfile (docker CLI + helm), `casc.yaml` (credentials and the pipeline job that builds `project1finel`) |
-| `argocd/` | Templates of the Argo CD Applications |
+| `argocd/` | Template of the Argo CD Application `applicationsets` (the Application `flask-app` was removed: the ApplicationSet `systems-manifests` deploys the app, so the app is not defined twice) |
 
 ## Missing / blockers
 - None known. Tokens are passed as variables (`terraform.tfvars`, git-ignored), never stored in git.

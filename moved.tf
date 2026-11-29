@@ -1,6 +1,3 @@
-# The resources moved into modules. Terraform only renames them in the state,
-# nothing is destroyed or created.
-
 moved {
   from = aws_vpc.main
   to   = module.network.aws_vpc.main

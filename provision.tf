@@ -45,8 +45,6 @@ resource "terraform_data" "jenkins" {
   }
 }
 
-# Argo CD Application "applicationsets": reads applicationsets/ of the GitOps repo. The ApplicationSets there create
-# the Applications (systems-manifests: devops-dev|qa|prd-flask-aws-monitor from systems/, stress-app, bonus apps).
 locals {
   argocd_applicationsets = replace(templatefile("${path.module}/argocd/applicationsets.yaml.tftpl", {
     repo_url = var.gitops_repo

@@ -16,7 +16,7 @@ The other repositories: `project1finel` (code, Jenkinsfile, Helm chart) and `pro
 | `modules/network` | VPC `10.20.0.0/16`, public subnet, internet gateway, route table |
 | `modules/server` | Security group (22, 5001, 8080, 30443, 30501, 30502 from my IP only), key pair, IAM role (read-only EC2/ELB), Ubuntu 24.04 EC2 with IMDSv2, Elastic IP |
 | `scripts/install.sh` | user_data: Docker, git, k3s, Helm, Argo CD |
-| `provision.tf` | `remote-exec`: Jenkins in Docker (configured as code), the Argo CD Application `applicationsets` (from `project1-gitops`), which creates all the other Applications through ApplicationSets |
+| `provision.tf` | `remote-exec`: Jenkins in Docker (configured as code), the Argo CD Application `applicationsets` (reads the folder `ApplicationSet/` of `project1-gitops`), whose ApplicationSet `systems-manifests` creates one Application per file in `systems/` |
 | `jenkins/` | Dockerfile (docker CLI + helm), `casc.yaml` (credentials and the pipeline job that builds `project1finel`) |
 | `argocd/` | Template of the Argo CD Application `applicationsets` (the Application `flask-app` was removed: the ApplicationSet `systems-manifests` deploys the app, so the app is not defined twice) |
 

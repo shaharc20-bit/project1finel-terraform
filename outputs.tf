@@ -3,7 +3,7 @@ output "ssh_command" {
 }
 
 output "app_url" {
-  value = "http://${module.server.public_ip}:5001"
+  value = "http://${module.server.public_ip}:30501"
 }
 
 output "jenkins_url" {

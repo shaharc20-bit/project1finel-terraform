@@ -24,9 +24,3 @@ variable "gitops_repo" {
   description = "Git repo that Argo CD watches"
   default     = "https://github.com/shaharc20-bit/project1-gitops.git"
 }
-
-variable "gitops_path" {
-  type        = string
-  description = "Folder in the GitOps repo with the all-in-one yaml of the app"
-  default     = "flask-app"
-}

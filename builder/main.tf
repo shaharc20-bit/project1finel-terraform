@@ -1,6 +1,3 @@
-# Exam task: EC2 "builder" with Docker + Docker Compose in us-east-1, inside an EXISTING VPC (default VPC unless var.vpc_id is set).
-# No VPC is created here (exam rule). Everything else is created by this configuration.
-
 terraform {
   required_version = ">= 1.5"
   required_providers {
@@ -15,14 +12,20 @@ provider "aws" {
   region = var.region
 }
 
-# ---------------------------------------------------------------- existing network
-# var.vpc_id empty -> the default VPC of the region (it exists in every AWS account).
 data "aws_vpc" "selected" {
   id      = var.vpc_id != "" ? var.vpc_id : null
   default = var.vpc_id == "" ? true : null
 }
 
-# A public subnet of that VPC (auto-assigns public IPs). Set var.subnet_id to choose one yourself.
+data "aws_ec2_instance_type_offerings" "available" {
+  location_type = "availability-zone"
+
+  filter {
+    name   = "instance-type"
+    values = [var.instance_type]
+  }
+}
+
 data "aws_subnets" "public" {
   filter {
     name   = "vpc-id"
@@ -32,12 +35,15 @@ data "aws_subnets" "public" {
     name   = "map-public-ip-on-launch"
     values = ["true"]
   }
+  filter {
+    name   = "availability-zone"
+    values = data.aws_ec2_instance_type_offerings.available.locations
+  }
 }
 
 locals {
   subnet_id = var.subnet_id != "" ? var.subnet_id : sort(data.aws_subnets.public.ids)[0]
 
-  # Only my IP may connect (exam: "restrict inbound access to the student's IP")
   my_ip_cidr = var.my_ip_cidr != "" ? var.my_ip_cidr : "${chomp(data.http.my_ip[0].response_body)}/32"
 }
 
@@ -46,10 +52,9 @@ data "http" "my_ip" {
   url   = "https://checkip.amazonaws.com"
 }
 
-# ---------------------------------------------------------------- AMI (Ubuntu 24.04 supports Docker)
 data "aws_ami" "ubuntu" {
   most_recent = true
-  owners      = ["099720109477"] # Canonical
+  owners      = ["099720109477"]
 
   filter {
     name   = "name"
@@ -57,27 +62,22 @@ data "aws_ami" "ubuntu" {
   }
 }
 
-# ---------------------------------------------------------------- SSH key
-# Generate an SSH key pair
 resource "tls_private_key" "ssh_key" {
   algorithm = "RSA"
   rsa_bits  = 4096
 }
 
-# Save the private key locally (git-ignored: *.pem)
 resource "local_file" "private_key" {
   content         = tls_private_key.ssh_key.private_key_pem
   filename        = "${path.module}/builder_key.pem"
   file_permission = "0600"
 }
 
-# Create an AWS key pair using the public key
 resource "aws_key_pair" "builder_key" {
   key_name   = "builder-key"
   public_key = tls_private_key.ssh_key.public_key_openssh
 }
 
-# ---------------------------------------------------------------- security group
 resource "aws_security_group" "builder" {
   name        = "builder-sg"
   description = "SSH (22) and Flask app (5001) from my IP only"
@@ -112,9 +112,6 @@ resource "aws_security_group" "builder" {
   }
 }
 
-# ---------------------------------------------------------------- IAM role (no AWS keys on the instance)
-# The Flask app only needs to READ EC2 / VPC / ELB / AMI data. With an instance role boto3 finds the
-# credentials by itself (instance metadata), so no access key has to be copied to the builder.
 resource "aws_iam_role" "builder" {
   name = "builder-role"
 
@@ -152,7 +149,6 @@ resource "aws_iam_instance_profile" "builder" {
   role = aws_iam_role.builder.name
 }
 
-# ---------------------------------------------------------------- the instance
 resource "aws_instance" "builder" {
   ami                         = data.aws_ami.ubuntu.id
   instance_type               = var.instance_type
@@ -162,7 +158,6 @@ resource "aws_instance" "builder" {
   associate_public_ip_address = true
   iam_instance_profile        = aws_iam_instance_profile.builder.name
 
-  # IMDSv2 only; hop limit 2 lets the Docker container reach the instance credentials
   metadata_options {
     http_endpoint               = "enabled"
     http_tokens                 = "required"
@@ -180,8 +175,6 @@ resource "aws_instance" "builder" {
   }
 }
 
-# ---------------------------------------------------------------- Docker + Docker Compose (Option 2 - bonus)
-# remote-exec runs over SSH after the instance is up. Terraform only finishes when the script succeeded.
 resource "terraform_data" "install_docker" {
   count = var.install_docker ? 1 : 0
 
@@ -197,7 +190,7 @@ resource "terraform_data" "install_docker" {
 
   provisioner "remote-exec" {
     inline = [
-      "cloud-init status --wait > /dev/null 2>&1 || true", # wait until the first boot finished (apt lock)
+      "cloud-init status --wait > /dev/null 2>&1 || true",
       "sudo apt-get update -y",
       "sudo apt-get install -y docker.io docker-compose-v2 git",
       "sudo systemctl enable --now docker",

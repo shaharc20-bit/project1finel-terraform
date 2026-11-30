@@ -45,44 +45,6 @@ resource "terraform_data" "jenkins" {
   }
 }
 
-# Argo CD Application: the app comes from the GitOps repo (project1-gitops, folder flask-app)
-locals {
-  argocd_app = replace(templatefile("${path.module}/argocd/flask-app.yaml.tftpl", {
-    repo_url = var.gitops_repo
-    path     = var.gitops_path
-  }), "\r\n", "\n")
-}
-
-resource "terraform_data" "argocd_app" {
-  depends_on = [terraform_data.jenkins]
-
-  triggers_replace = [
-    module.server.instance_id,
-    sha256(local.argocd_app),
-  ]
-
-  connection {
-    type        = "ssh"
-    host        = module.server.public_ip
-    user        = "ubuntu"
-    private_key = file(pathexpand("~/.ssh/aws-lab"))
-    timeout     = "5m"
-  }
-
-  provisioner "file" {
-    content     = local.argocd_app
-    destination = "/tmp/argocd-app.yaml"
-  }
-
-  provisioner "remote-exec" {
-    inline = [
-      "kubectl apply -f /tmp/argocd-app.yaml",
-      "kubectl -n argocd get applications",
-    ]
-  }
-}
-
-# Argo CD Application "applicationsets": creates the dev/qa/prd Applications from applicationsets/ of the GitOps repo
 locals {
   argocd_applicationsets = replace(templatefile("${path.module}/argocd/applicationsets.yaml.tftpl", {
     repo_url = var.gitops_repo
@@ -90,7 +52,7 @@ locals {
 }
 
 resource "terraform_data" "argocd_applicationsets" {
-  depends_on = [terraform_data.argocd_app]
+  depends_on = [terraform_data.jenkins]
 
   triggers_replace = [
     module.server.instance_id,

@@ -93,7 +93,6 @@ resource "aws_instance" "server" {
     volume_type = "gp3"
   }
 
-  # A newer Ubuntu image must not replace a running server
   lifecycle {
     ignore_changes = [ami]
   }
